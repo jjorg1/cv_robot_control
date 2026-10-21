@@ -1,6 +1,5 @@
 import json
 import struct
-from uuid import MAX
 
 
 HEADER_SIZE = 4
