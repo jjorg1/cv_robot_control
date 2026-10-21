@@ -1,0 +1,7 @@
+path: .
+train: /home/technologyengineering/Documents/tngcv/objectlocation/trainingdata2/images/train
+val: /home/technologyengineering/Documents/tngcv/objectlocation/trainingdata2/images/val
+
+names:
+  0: white_pawn
+  1: black_pawn

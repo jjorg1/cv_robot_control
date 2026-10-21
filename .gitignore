@@ -1,0 +1,28 @@
+# Python cache
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Virtual environments
+.venv/
+venv/
+
+# Local secrets and machine settings
+.env
+
+# YOLO training output and generated results
+runs/
+wandb/
+
+# Editor and operating system files
+.vscode/
+.idea/
+.DS_Store
+
+# Other
+pictures/
+camera.py
+serial_practice/
+objectlocation/
