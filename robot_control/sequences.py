@@ -1,3 +1,5 @@
+from robot_control.rpl import *
+
 class ChessSequences:
     def __init__(self, vision, robot):
         self.vision = vision

@@ -1,6 +1,6 @@
 
 #Raspberry Pi network settings
-PI_HOST = "192.168.1.100"
+PI_HOST = "192.168.50.1"
 PI_PORT = 5000
 
 CONNECT_TIMEOUT = 5.0

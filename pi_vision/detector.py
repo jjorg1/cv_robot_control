@@ -3,7 +3,7 @@ from ultralytics import YOLO
 class Detector:
     def __init__(
         self,
-        model_path="models/best.pt",
+        model_path="runs/obb/train-4/weights/best.pt",
         confidence=0.5,
     ):
         self.model = YOLO(model_path)

@@ -7,7 +7,7 @@ from detection_store import DetectionStore
 from tcp_server import TCPVisionServer
 
 
-HOST = "0.0.0.0"
+HOST = "192.168.50.1"
 PORT = 5000
 
 
@@ -16,6 +16,7 @@ def vision_loop(camera, detector, store, stop_event):
         frame = camera.capture_frame()
         detections = detector.detect(frame)
         store.update(detections)
+
 
 def main():
     camera = Camera()
@@ -32,12 +33,13 @@ def main():
         daemon=True,
     )
 
+    print("starting server...")
     server = TCPVisionServer(
         host=HOST,
         port=PORT,
         detection_store=store,
     )
-
+    print("server started")
     vision_thread.start()
 
     try:
@@ -47,10 +49,25 @@ def main():
         print("Shutting down...")
 
     finally:
+        print("signalling vision thread to stop...")
         stop_event.set()
-        server.close()
-        camera.stop()
+
+        print("waiting for vision thread...")
         vision_thread.join(timeout=3)
+
+        if vision_thread.is_alive():
+            print(
+                "WARNING: vision thread is still running. "
+                "Not stopping camera while it may be in use."
+            )
+        else:
+            print("Vision thread stopped.")
+            camera.stop()
+            print("Camera stopped.")
+
+        print("Closing server...")
+        server.close()
+        print("Server closed.")
 
 
 if __name__ == "__main__":

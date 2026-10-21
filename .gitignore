@@ -23,6 +23,5 @@ wandb/
 
 # Other
 pictures/
-camera.py
 serial_practice/
-objectlocation/
+objectlocation

@@ -71,7 +71,7 @@ class TCPVisionServer:
         self.server_socket.bind((self.host, self.port))
 
         self.server_socket.listen(1)
-
+        print("TCP Vision Server listening on {}:{}".format(self.host, self.port))
         try:
             while True:
                 client_socket, address = self.server_socket.accept()
