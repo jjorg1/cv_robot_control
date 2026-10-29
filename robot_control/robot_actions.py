@@ -75,6 +75,12 @@ class RobotActions:
 
     def move_to_safe_position(self):
         """Move robot to known safe position."""
-
+        safe_point = j[2.324, 3.639, 7.568, -2.105, -3.707, 61.069]
+        movej(safe_point)
         # TODO: Move to your defined safe pose.
-        raise NotImplementedError("Implement move_to_safe_position()")
+        # raise NotImplementedError("Implement move_to_safe_position()")
+
+    def move_to_test_position(self):
+        """Move robot to known test position."""
+        test_pos = j[-8.841, 3.639, 18.218, -25.258, -3.707, 46.167]
+        movej(test_pos)

@@ -1,4 +1,4 @@
-from robot_control.rpl import *
+from robot_command.rpl import *
 
 class ChessSequences:
     def __init__(self, vision, robot):
@@ -60,3 +60,14 @@ class ChessSequences:
             return False
 
         return True
+
+    def test_sequence(self):
+        """Run a test sequence to verify robot movement."""
+
+        notify("Moving to safe position...")
+        self.robot.move_to_safe_position()
+
+        notify("Moving to test position...")
+        self.robot.move_to_test_position()
+
+        notify("Test sequence complete.")
