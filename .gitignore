@@ -24,4 +24,5 @@ wandb/
 # Other
 pictures/
 serial_practice/
-objectlocation
+objectlocation/
+training/training_data1/

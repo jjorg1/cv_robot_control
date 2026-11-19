@@ -6,12 +6,13 @@ class ObjectFinder:
         self.tof = tof
 
     def find_depth(self, pixel_location=None):
-        """Get latest CubeEye depth reading.
-        
-        NOTE:
-        The current CubeEye worker reports the center pixel,
-        not the supplied pixel_location. Temporary
-        """
+        """Use the vision detection's depth, or fall back to CubeEye center."""
+        if pixel_location is not None and "depth" in pixel_location:
+            return {
+                "depth": pixel_location["depth"],
+                "source": "cubeeye_detection_area",
+            }
+
         reading = self.tof.get_reading()
 
         return {

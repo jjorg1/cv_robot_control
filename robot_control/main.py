@@ -14,16 +14,15 @@ def main():
     tcp = TCPClient(config.PI_HOST, config.PI_PORT)
     tcp.connect()
 
-    # camera = CubeEyeCamera()
 
 
     try:
         # camera.start()
         # depth = camera.get_depth_frame()
 
-        if depth is not None:
-            notify("Depth frame shape:", depth.shape)
-            notify("Raw depth value:", depth[240, 320])
+        # if depth is not None:
+        #     notify("Depth frame shape:", depth.shape)
+        #     notify("Raw depth value:", depth[240, 320])
 
         vision = VisionClient(tcp)
         tof = ToFCubeEye()

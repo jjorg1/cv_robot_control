@@ -1,0 +1,177 @@
+import socket
+import struct
+import zlib
+import threading
+
+import numpy as np
+
+
+
+class CubeEyeVideoReceiver:
+
+    def __init__(self, host="0.0.0.0", port=5002):
+
+        self.host = host
+        self.port = port
+
+        self.latest_frame = None
+        self.frame_lock = threading.Lock()
+
+        self.stop_event = threading.Event()
+        self.thread = None
+
+        self.server = None
+        self.client = None
+
+    def start(self):
+        self.thread = threading.Thread(
+            target=self.run,
+            name="cubeeye-video",
+            daemon=True,
+        )
+
+        self.thread.start()
+
+    def get_latest_frame(self):
+
+        with self.frame_lock:
+            if self.latest_frame is None:
+                return None
+
+            return self.latest_frame.copy()
+
+
+    def recv_exact(self, size):
+
+        data = bytearray()
+
+        while len(data) < size:
+
+            if self.stop_event.is_set():
+                return None
+
+            try:
+                chunk = self.client.recv(size - len(data))
+
+            except socket.timeout:
+                continue
+
+            if not chunk:
+                raise ConnectionError("Tormach Disconnected")
+
+            data.extend(chunk)
+
+        return bytes(data)
+
+    def run(self):
+
+        self.server = socket.socket(
+            socket.AF_INET, 
+            socket.SOCK_STREAM,
+        )
+
+        self.server.setsockopt(
+            socket.SOL_SOCKET, 
+            socket.SO_REUSEADDR, 
+            1,
+        )
+
+        self.server.bind((self.host, self.port))
+        self.server.listen(1)
+        self.server.settimeout(0.5)
+
+        print("CubeEye video receiver listening on port", self.port)
+
+        try:
+
+            while not self.stop_event.is_set():
+
+                try:
+                    self.client, address = self.server.accept()
+    
+
+                except socket.timeout:
+                    continue
+
+                print("CubeEye connected:", address)
+
+                self.client.settimeout(0.5)
+
+                try:
+
+                    while not self.stop_event.is_set():
+
+                        header = self.recv_exact(12)
+
+                        if header is None:
+                            break
+
+                        width, height, data_size = struct.unpack(
+                            "!III", header
+                        )
+
+                        if (
+                            width <= 0 or height <= 0
+                            or width > 4096 or height > 4096
+                            or data_size <= 0 
+                            or data_size > 20_000_000
+                        ):
+                            raise ValueError("Invalid frame header")
+
+                        compressed = self.recv_exact(data_size)
+
+                        if compressed is None:
+                            break
+
+                        raw = zlib.decompress(compressed)
+
+                        expected_size = width * height * 2
+
+                        if len(raw) != expected_size:
+                            raise ValueError("Invalid depth frame size")
+
+                        frame = np.frombuffer(
+                            raw,
+                            dtype=np.uint16,
+                        ).reshape((height, width))
+
+                        frame = np.rot90(frame, k=2)
+
+                        with self.frame_lock:
+                            self.latest_frame = frame.copy()
+
+                except (OSError, ValueError, zlib.error) as exc:
+                    print("CubeEye video connection error:", exc)
+
+                finally:
+                    if self.client is not None:
+                        self.client.close()
+                        self.client = None
+
+                    print("CubeEye video client disconnected, waiting for reconnection...")
+
+        finally:
+
+            if self.server is not None:
+                self.server.close()
+                self.server = None
+
+
+    def stop(self):
+
+        self.stop_event.set()
+
+        if self.client is not None:
+            try:
+                self.client.shutdown(socket.SHUT_RDWR)
+            except OSError:
+                pass
+
+            try:
+                self.client.close()
+            except OSError:
+                pass
+
+        if self.thread is not None:
+            self.thread.join(timeout=3.0)   
+
