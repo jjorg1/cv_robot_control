@@ -24,5 +24,8 @@ wandb/
 # Other
 pictures/
 serial_practice/
-objectlocation/
 training/training_data1/
+calibration_images/calibration*
+*calibration.npz
+alignment_data/
+objectlocation/

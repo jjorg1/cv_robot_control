@@ -6,6 +6,17 @@ import threading
 import numpy as np
 
 
+def decode_point_cloud(raw, width, height):
+    """Decode row-major XYZ float32 triples from the worker payload."""
+    expected_size = width * height * 3 * np.dtype(">f4").itemsize
+    if len(raw) != expected_size:
+        raise ValueError("Invalid point-cloud frame size")
+
+    return np.frombuffer(raw, dtype=">f4").astype(np.float32).reshape(
+        (height, width, 3)
+    )
+
+
 
 class CubeEyeVideoReceiver:
 
@@ -14,7 +25,7 @@ class CubeEyeVideoReceiver:
         self.host = host
         self.port = port
 
-        self.latest_frame = None
+        self.latest_point_cloud = None
         self.frame_lock = threading.Lock()
 
         self.stop_event = threading.Event()
@@ -32,14 +43,13 @@ class CubeEyeVideoReceiver:
 
         self.thread.start()
 
-    def get_latest_frame(self):
+    def get_latest_point_cloud(self):
 
         with self.frame_lock:
-            if self.latest_frame is None:
+            if self.latest_point_cloud is None:
                 return None
 
-            return self.latest_frame.copy()
-
+            return self.latest_point_cloud.copy()
 
     def recv_exact(self, size):
 
@@ -125,20 +135,11 @@ class CubeEyeVideoReceiver:
 
                         raw = zlib.decompress(compressed)
 
-                        expected_size = width * height * 2
-
-                        if len(raw) != expected_size:
-                            raise ValueError("Invalid depth frame size")
-
-                        frame = np.frombuffer(
-                            raw,
-                            dtype=np.uint16,
-                        ).reshape((height, width))
-
-                        frame = np.rot90(frame, k=2)
+                        point_cloud = decode_point_cloud(raw, width, height)
+                        point_cloud = np.rot90(point_cloud, k=2)
 
                         with self.frame_lock:
-                            self.latest_frame = frame.copy()
+                            self.latest_point_cloud = point_cloud.copy()
 
                 except (OSError, ValueError, zlib.error) as exc:
                     print("CubeEye video connection error:", exc)

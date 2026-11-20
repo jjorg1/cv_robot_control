@@ -21,7 +21,7 @@ latest_depth_time = None
 
 video_lock = threading.Lock()
 
-latest_depth_frame = None
+latest_point_cloud = None
 video_frame_id = 0
 
 PI_HOST = "192.168.50.1"
@@ -29,7 +29,7 @@ VIDEO_PORT = 5002
 
 
 class CubeEyeSink(cu.Sink):
-    """Receives CubeEye frames and stores the latest center depth."""
+    """Receives CubeEye point clouds and stores the latest center depth."""
 
     def __init__(self):
         super().__init__()
@@ -45,52 +45,88 @@ class CubeEyeSink(cu.Sink):
 
     def onCubeEyeFrameList(self, name, serial_number, uri, frames):
         global latest_depth, latest_depth_time
-        global latest_depth_frame, video_frame_id
+        global latest_point_cloud, video_frame_id
 
         if frames is None:
             return
 
         for frame in frames:
-            if not frame.isBasicFrame():
+            if frame.frameType() != cu.FrameType_PointCloud:
                 continue
 
-            if frame.dataType() != cu.DataType_U16:
+            if frame.dataType() != cu.DataType_F32:
                 continue
 
-            if frame.frameType() != cu.FrameType_Depth:
-                continue
+            point_cloud_frame = cu.frame_cast_pcl32f(frame)
 
-            depth_frame = cu.frame_cast_basic16u(frame)
-
-            width = depth_frame.width()
-            height = depth_frame.height()
+            width = point_cloud_frame.width()
+            height = point_cloud_frame.height()
 
             if width <= 0 or height <= 0:
                 continue
 
+            point_count = width * height
+            x_size = point_cloud_frame.dataXsize()
+            y_size = point_cloud_frame.dataYsize()
+            z_size = point_cloud_frame.dataZsize()
+            if (
+                x_size != point_count
+                or y_size != point_count
+                or z_size != point_count
+            ):
+                continue
+
+            x_ptr = (ctypes.c_float * x_size).from_address(
+                int(point_cloud_frame.dataXptr())
+            )
+            y_ptr = (ctypes.c_float * y_size).from_address(
+                int(point_cloud_frame.dataYptr())
+            )
+            z_ptr = (ctypes.c_float * z_size).from_address(
+                int(point_cloud_frame.dataZptr())
+            )
+
+            x_values = np.ctypeslib.as_array(x_ptr).copy()
+            y_values = np.ctypeslib.as_array(y_ptr).copy()
+            z_values = np.ctypeslib.as_array(z_ptr).copy()
+            point_cloud = np.stack(
+                (x_values, y_values, z_values),
+                axis=-1,
+            ).reshape((height, width, 3))
+
+            # print("Point cloud shape:", point_cloud.shape)
+
+            # for name, values in (
+            #     ("X", x_values),
+            #     ("Y", y_values),
+            #     ("Z", z_values),
+            # ):
+            #     finite = values[np.isfinite(values)]
+
+            #     print(
+            #         "{}: min={}, max={}, nonzero={}, finite={}".format(
+            #             name,
+            #             np.min(finite) if finite.size else None,
+            #             np.max(finite) if finite.size else None,
+            #             np.count_nonzero(finite),
+            #             finite.size
+            #         ),
+            #         flush=True
+            #     )
+
+            # print("First 20 Z values:", z_values[:20], flush=True)
+            # print(
+            #     "Center XYZ:",
+            #     point_cloud[height // 2, width // 2],
+            #     flush=True
+            # )
+
             # Center pixel in row-major image layout.
             center_x = width // 2
             center_y = height // 2
-            position = center_y * width + center_x
+            depth_value = float(point_cloud[center_y, center_x, 2])
 
-            data_ptr = ctypes.c_uint16 * depth_frame.dataSize()
-            data_ptr = data_ptr.from_address(
-                int(depth_frame.dataPtr())
-            )
-            data_array = np.ctypeslib.as_array(data_ptr)
-
-            if position >= len(data_array):
-                continue
-
-            depth_value = int(data_array[position])
-
-            if len(data_array) < width * height:
-                continue
-
-            depth_image = data_array[:width * height].copy()
-            depth_image = depth_image.reshape((height, width))
-
-            # Update measurement and video buffers
+            # Update measurement and point-cloud buffers.
             with depth_lock:
                 latest_depth = {
                     "x": center_x,
@@ -102,11 +138,11 @@ class CubeEyeSink(cu.Sink):
                 latest_depth_time = time.time()
 
             with video_lock:
-                latest_depth_frame = depth_image
+                latest_point_cloud = point_cloud
                 video_frame_id += 1
 
 class CubeEyeVideoStreamer:
-    """Streams the latest cubeeye depth frame to the Pi"""
+    """Streams the latest CubeEye XYZ point cloud to the Pi."""
 
     def __init__(self, host, port=5002):
         self.host = host
@@ -140,27 +176,39 @@ class CubeEyeVideoStreamer:
 
                     print(f"Pi video connection established", flush=True)
 
-                # Get the latest depth frame
+                valid = (
+                    np.isfinite(point_cloud).all(axis=2)
+                    & (point_cloud[:, :, 2] > 0)
+                )
+
+                print(
+                    "Valid depth pixels: {} / {}".format(
+                        np.count_nonzero(valid),
+                        width * height
+                    ),
+                    flush=True
+                )
+
+                # Get the latest point cloud.
                 with video_lock:
-                    frame = latest_depth_frame
+                    point_cloud = latest_point_cloud
                     frame_id = video_frame_id
 
-                if frame is None or frame_id == last_frame_id:
+                
+
+                if point_cloud is None or frame_id == last_frame_id:
                     self.stop_event.wait(0.01)
                     continue
 
-                # Work with our own snapshot.
-                frame = frame.copy()
+                point_cloud = point_cloud.copy()
 
-                # Compress the original 16-bit depth image
-                compressed = zlib.compress(
-                    frame.tobytes(), 
-                    level=1,
-                )
+                # The payload is row-major XYZ float32 triples in network byte order.
+                payload = point_cloud.astype(">f4", copy=False).tobytes()
+                compressed = zlib.compress(payload, level=1)
 
-                height, width = frame.shape
+                height, width, _ = point_cloud.shape
 
-                # Header: width, height, compressed data length
+                # Header: width, height, compressed point-cloud data length.
                 header = struct.pack(
                     "!III",
                     width,
@@ -272,9 +320,9 @@ def main():
                 "Camera prepare failed: " + str(result)
             )
 
-        print("Starting depth streaming...", flush=True)
+        print("Starting point-cloud streaming...", flush=True)
 
-        result = camera.run(cu.FrameType_Depth) # change to point cloud - camera.run(32)
+        result = camera.run(cu.FrameType_PointCloud)
         if result != cu.Result_Success:
             raise RuntimeError(
                 "Camera run failed: " + str(result)

@@ -30,13 +30,17 @@ def vision_loop(camera, detector, store, cubeeye, stop_event):
         # Run existing YOLO detection and get annotated preview
         detections, preview = detector.detect(frame)
 
-        # Get newest CubeEye frame without blocking
-        depth = cubeeye.get_latest_frame()
+        # Get newest CubeEye point cloud without blocking.
+        point_cloud = cubeeye.get_latest_point_cloud()
+
         detections, measurement_areas = measure_detection_depths(
             detections,
-            depth,
+            point_cloud,
             frame.shape[:2],
         )
+
+        depth = None if point_cloud is None else point_cloud[:, :, 2]
+        
         store.update(detections)
         print(detections)
 

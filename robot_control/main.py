@@ -32,22 +32,22 @@ def main():
         )
 
 
-        try:
-            result = object_finder.find_object("black pawn")
+        # try:
+        #     result = object_finder.find_object("black pawn")
 
-            if result is None:
-                notify("Black pawn not detected")
-                return
+        #     if result is None:
+        #         notify("Black pawn not detected")
+        #         return
 
-            notify("Vision: " + str(result["vision_location"]))
-            notify("Depth: " + str(result["depth_reading"]))
-            notify(
-                "Robot coordinates: "
-                + str(result["robot_coordinates"])
-            )
+        #     notify("Vision: " + str(result["vision_location"]))
+        #     notify("Depth: " + str(result["depth_reading"]))
+        #     notify(
+        #         "Robot coordinates: "
+        #         + str(result["robot_coordinates"])
+        #     )
 
-        except (ConnectionError, TimeoutError, RuntimeError, ValueError) as exc:
-            notify("Object finder error: " + str(exc))
+        # except (ConnectionError, TimeoutError, RuntimeError, ValueError) as exc:
+        #     notify("Object finder error: " + str(exc))
 
         # robot = RobotActions()
 

@@ -45,6 +45,7 @@ class Detector:
                 points = corners[i].reshape(4,2)
 
                 best_by_class[class_name] = {
+                    "corners": points.astype(np.float32),
                     "x": float(points[:, 0].mean()),
                     "y": float(points[:, 1].mean()),
                     "angle": float(np.degrees(angles[i])),
