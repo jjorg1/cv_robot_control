@@ -17,6 +17,12 @@ def decode_point_cloud(raw, width, height):
     )
 
 
+R = np.array([
+    [-1, 0, 0],
+    [ 0,-1, 0],
+    [ 0, 0, 1]
+], dtype=np.float32)
+
 
 class CubeEyeVideoReceiver:
 
@@ -136,10 +142,15 @@ class CubeEyeVideoReceiver:
                         raw = zlib.decompress(compressed)
 
                         point_cloud = decode_point_cloud(raw, width, height)
-                        point_cloud = np.rot90(point_cloud, k=2)
+
+                        # Rotate the pixel layout 180 degrees
+                        rotated_cloud = np.rot90(point_cloud, 2)
+
+                        # Rotate the XYZ coordinate system 180 degrees around Z
+                        rotated_cloud = rotated_cloud @ R.T
 
                         with self.frame_lock:
-                            self.latest_point_cloud = point_cloud.copy()
+                            self.latest_point_cloud = rotated_cloud.copy()
 
                 except (OSError, ValueError, zlib.error) as exc:
                     print("CubeEye video connection error:", exc)

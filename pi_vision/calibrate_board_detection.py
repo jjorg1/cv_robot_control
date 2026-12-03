@@ -4,6 +4,7 @@ import cv2
 import numpy as np
 
 from cubeeye_video_receiver import CubeEyeVideoReceiver
+from corner_order import order_corners
 
 
 # --------------------------------------------------
@@ -14,7 +15,7 @@ HOST = "0.0.0.0"
 PORT = 5002
 
 # Expected board dimensions.
-BOARD_SIZE_METERS = 8 * 1.5 * 0.0254
+# BOARD_SIZE_METERS = 10 * 10 * 0.0254
 
 # How far above the table the board surface must be,
 # measured along the table-plane normal.
@@ -277,6 +278,8 @@ def detect_board(point_cloud, height_threshold_mm):
         corners = cv2.boxPoints(
             rectangle
         ).astype(np.int32)
+
+    corners = order_corners(corners)
 
     return corners, board_mask, (normal, d)
 

@@ -6,6 +6,7 @@ import numpy as np
 from collections import deque
 
 from cubeeye_video_receiver import CubeEyeVideoReceiver
+from corner_order import order_corners
 from calibrate_board_detection import (
     detect_board,
     colorize_point_cloud,
@@ -19,7 +20,7 @@ from calibrate_board_detection import (
 # Configuration
 # --------------------------------------------------
 
-HEIGHT_THRESHOLD_MM = 7.0
+HEIGHT_THRESHOLD_MM = 10
 
 # Distance to move inward from each detected corner.
 SAMPLE_INSET_PIXELS = 12
@@ -29,38 +30,6 @@ SAMPLE_RADIUS = 6
 
 # Number of frames used for stability measurements.
 HISTORY_LENGTH = 30
-
-
-# --------------------------------------------------
-# Order the four corners
-# --------------------------------------------------
-
-def order_corners(corners):
-
-    corners = np.asarray(corners, dtype=np.float32)
-
-    center = np.mean(corners, axis=0)
-
-    # Sort clockwise around the center.
-    angles = np.arctan2(
-        corners[:, 1] - center[1],
-        corners[:, 0] - center[0]
-    )
-
-    ordered = corners[np.argsort(angles)]
-
-    # Start with the corner nearest the top-left.
-    start = np.argmin(
-        ordered[:, 0] + ordered[:, 1]
-    )
-
-    ordered = np.roll(
-        ordered,
-        -start,
-        axis=0
-    )
-
-    return ordered.astype(np.int32)
 
 
 # --------------------------------------------------
@@ -129,7 +98,7 @@ def sample_corner_xyz(
 
 def measure_corners(point_cloud, board_mask, corners):
 
-    ordered = order_corners(corners)
+    ordered = order_corners(corners).astype(np.int32)
 
     measurements = []
 

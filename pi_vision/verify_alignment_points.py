@@ -3,6 +3,8 @@ import cv2
 import numpy as np
 from pathlib import Path
 
+from corner_order import order_checkerboard_points, order_corners
+
 
 # --------------------------------------------------
 # SETTINGS
@@ -12,8 +14,8 @@ CAPTURE_DIR = Path("alignment_data")
 PI_CALIBRATION_FILE = Path("pi_camera_calibration.npz")
 
 CHECKERBOARD = (7, 7)  # Internal corners
-SQUARE_SIZE_MM = 38.1
-BOARD_SIZE_MM = 355.6
+SQUARE_SIZE_MM = 25.4
+BOARD_SIZE_MM = 254
 
 
 # --------------------------------------------------
@@ -33,7 +35,7 @@ print("Loading:", capture_file)
 data = np.load(capture_file)
 
 point_cloud = data["point_cloud"]
-board_corners = data["board_corners"]
+board_corners = order_corners(data["board_corners"])
 board_mask = data["board_mask"]
 
 image = cv2.imread(str(image_file))
@@ -59,15 +61,29 @@ if not found:
 
 print(f"Detected {len(corners)} checkerboard corners.")
 
+image_points = order_checkerboard_points(corners, CHECKERBOARD)
+
 # Refine/display in the original image coordinate system.
 display = image.copy()
 
 cv2.drawChessboardCorners(
     display,
     CHECKERBOARD,
-    corners,
+    image_points.reshape(-1, 1, 2),
     found
 )
+
+for index in (0, 6, 48, 42):
+    x, y = np.round(image_points[index]).astype(int)
+    cv2.putText(
+        display,
+        str(index),
+        (x + 5, y - 5),
+        cv2.FONT_HERSHEY_SIMPLEX,
+        0.5,
+        (0, 255, 255),
+        1,
+    )
 
 cv2.imshow("Pi checkerboard detection", display)
 

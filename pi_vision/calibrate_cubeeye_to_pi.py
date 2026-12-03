@@ -3,13 +3,19 @@ import cv2
 import numpy as np
 from pathlib import Path
 
+from corner_order import (
+    checkerboard_inner_corners,
+    order_checkerboard_points,
+    order_corners,
+)
+
 
 # --------------------------------------------------
 # FILES AND SETTINGS
 # --------------------------------------------------
 
 CAPTURE_FILE = Path(
-    "alignment_data/capture_1795119995573455010.npz"
+    "alignment_data/capture_1796229117988995885.npz"
 )
 
 PI_IMAGE_FILE = CAPTURE_FILE.with_suffix(".png")
@@ -20,8 +26,9 @@ OUTPUT_FILE = Path("cubeeye_to_pi_calibration.npz")
 
 CHECKERBOARD = (7, 7)
 
-SQUARE_SIZE_MM = 38.1
-BOARD_SIZE_MM = 355.6
+SQUARE_SIZE_MM = 25.4
+BOARD_SIZE_MM = 254
+BOARD_MARGIN_MM = SQUARE_SIZE_MM  # Gray carrier border around the pattern
 
 # Number of pixels around each predicted CubeEye
 # intersection used to extract its XYZ measurement.
@@ -69,7 +76,7 @@ found, corners = cv2.findChessboardCornersSB(
 if not found:
     raise RuntimeError("Could not detect all 49 Pi corners.")
 
-image_points = corners.reshape(-1, 2).astype(np.float32)
+image_points = order_checkerboard_points(corners, CHECKERBOARD)
 
 print("Pi checkerboard corners:", len(image_points))
 
@@ -78,23 +85,9 @@ print("Pi checkerboard corners:", len(image_points))
 # MAP BOARD COORDINATES TO CUBEEYE PIXELS
 # --------------------------------------------------
 
-# This capture's perimeter order is:
-# top-left, bottom-left, bottom-right, top-right.
-#
-# Reorder to:
-# top-left, top-right, bottom-right, bottom-left.
+# Keep the capture perimeter in the shared TL, TR, BR, BL order.
+cubeeye_perimeter = order_corners(board_corners)
 
-cubeeye_perimeter = np.array(
-    [
-        board_corners[0],
-        board_corners[3],
-        board_corners[2],
-        board_corners[1]
-    ],
-    dtype=np.float32
-)
-
-# Physical outer board corners, in millimeters.
 physical_perimeter = np.array(
     [
         [0.0, 0.0],
@@ -105,32 +98,19 @@ physical_perimeter = np.array(
     dtype=np.float32
 )
 
-# Homography maps physical board coordinates
-# to CubeEye pixel coordinates.
-
 homography = cv2.getPerspectiveTransform(
     physical_perimeter,
     cubeeye_perimeter
 )
 
-
 # --------------------------------------------------
 # GENERATE THE 49 PHYSICAL CORNER LOCATIONS
 # --------------------------------------------------
 
-physical_points = []
-
-for row in range(7):
-    for col in range(7):
-
-        x = 25.4 + col * SQUARE_SIZE_MM
-        y = 25.4 + row * SQUARE_SIZE_MM
-
-        physical_points.append([x, y])
-
-physical_points = np.array(
-    physical_points,
-    dtype=np.float32
+physical_points = checkerboard_inner_corners(
+    CHECKERBOARD,
+    SQUARE_SIZE_MM,
+    board_margin_mm=BOARD_MARGIN_MM,
 )
 
 # Convert physical board coordinates to CubeEye pixels.
@@ -139,7 +119,6 @@ cubeeye_pixels = cv2.perspectiveTransform(
     physical_points.reshape(-1, 1, 2),
     homography
 ).reshape(-1, 2)
-
 
 # --------------------------------------------------
 # EXTRACT XYZ FROM CUBEEYE POINT CLOUD
@@ -200,8 +179,10 @@ success, rvec, tvec = cv2.solvePnP(
     image_points,
     camera_matrix,
     distortion,
-    flags=cv2.SOLVEPNP_ITERATIVE
+    flags=cv2.SOLVEPNP_SQPNP # changed from iterative
 )
+
+
 
 if not success:
     raise RuntimeError("solvePnP failed.")
@@ -217,7 +198,14 @@ rvec, tvec = cv2.solvePnPRefineLM(
     tvec
 )
 
+
+
+
+
 rotation_matrix, _ = cv2.Rodrigues(rvec)
+
+print("\nRotation matrix:")
+print(rotation_matrix)
 
 
 # --------------------------------------------------
@@ -255,6 +243,8 @@ print(rotation_matrix)
 print("\nTranslation vector (meters):")
 print(tvec.reshape(3))
 
+print("Calibration XYZ corners:")
+print(object_points[[0, 6, 48, 42]])
 
 # --------------------------------------------------
 # CHECK THAT POINTS ARE IN FRONT OF PI CAMERA
@@ -264,6 +254,8 @@ points_in_pi = (
     rotation_matrix @ object_points.T
     + tvec
 ).T
+
+print(points_in_pi[:, 2])
 
 if np.any(points_in_pi[:, 2] <= 0):
     raise RuntimeError(

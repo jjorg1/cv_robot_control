@@ -5,8 +5,8 @@ import glob
 import os
 
 # Checkerboard configuration
-CHECKERBOARD = (7, 7)
-SQUARE_SIZE = 38.1  # millimeters
+CHECKERBOARD = (7, 7) # indices, counts zero
+SQUARE_SIZE = 25.4  # millimeters
 
 IMAGE_SIZE = (512, 384)
 IMAGE_DIR = "calibration_images"

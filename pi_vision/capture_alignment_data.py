@@ -4,7 +4,7 @@ import time
 import cv2
 import numpy as np
 
-from picamera2 import Picamera2
+from camera import Camera
 from cubeeye_video_receiver import CubeEyeVideoReceiver
 
 from calibrate_board_detection import (
@@ -20,7 +20,7 @@ HOST = "0.0.0.0"
 PORT = 5002
 
 IMAGE_SIZE = (512, 384)
-HEIGHT_THRESHOLD_MM = 7.0
+HEIGHT_THRESHOLD_MM = 10
 
 SAVE_DIR = "alignment_data"
 os.makedirs(SAVE_DIR, exist_ok=True)
@@ -32,24 +32,17 @@ os.makedirs(SAVE_DIR, exist_ok=True)
 
 def main():
 
-    camera = Picamera2()
+    camera = Camera()
 
-    camera.configure(
-        camera.create_preview_configuration(
-            main={
-                "size": IMAGE_SIZE,
-                "format": "RGB888",
-            }
-        )
-    )
+    print("Starting Pi camera...")
+    camera.start()
 
     cubeeye = CubeEyeVideoReceiver(
         host=HOST,
         port=PORT,
     )
 
-    print("Starting Pi camera...")
-    camera.start()
+
 
     print("Starting CubeEye receiver...")
     cubeeye.start()
@@ -77,7 +70,7 @@ def main():
             point_cloud = point_cloud.copy()
 
             # Capture Pi camera image.
-            pi_image = camera.capture_array()
+            pi_image = camera.capture_frame()
 
             # Detect board using existing CubeEye algorithm.
             corners, board_mask, plane = detect_board(
@@ -89,9 +82,10 @@ def main():
             # CubeEye display
             # ------------------------------------------
 
-            cloud_display = colorize_point_cloud(
-                point_cloud
-            )
+            cloud_display = colorize_point_cloud(point_cloud)
+
+            h, w = cloud_display.shape[:2]
+
 
             if corners is not None:
 

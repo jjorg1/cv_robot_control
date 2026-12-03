@@ -3,7 +3,7 @@ import time
 import cv2
 import numpy as np
 
-from picamera2 import Picamera2
+from camera import Camera
 from cubeeye_video_receiver import CubeEyeVideoReceiver
 
 
@@ -16,22 +16,20 @@ CALIBRATION_FILE = "cubeeye_to_pi_calibration.npz"
 HOST = "0.0.0.0"
 PORT = 5002
 
-IMAGE_WIDTH = 512
-IMAGE_HEIGHT = 384
-
-# Subsample the CubeEye cloud to make the display clearer.
 POINT_STEP = 10
 
-# Pi camera depth range used for point coloring, in meters.
-DEPTH_NEAR = 0.2
-DEPTH_FAR = 1.5
+# Classification thresholds (meters).
+BACKGROUND_THRESHOLD = -0.008
+PIECE_HEIGHT_THRESHOLD = 0.015
+
+DEPTH_MIN = 0.05
 
 
 # --------------------------------------------------
 # LOAD CALIBRATION
 # --------------------------------------------------
 
-print("Loading camera transformation...")
+print("Loading CubeEye-to-Pi calibration...")
 
 calibration = np.load(CALIBRATION_FILE)
 
@@ -41,6 +39,11 @@ tvec = calibration["translation_vector"]
 camera_matrix = calibration["camera_matrix"]
 distortion = calibration["distortion"]
 
+# Original CubeEye XYZ measurements of the board.
+board_points = calibration["object_points"]
+
+rotation_matrix, _ = cv2.Rodrigues(rvec)
+
 print(
     "Calibration RMS:",
     float(calibration["rms_reprojection_error"]),
@@ -49,19 +52,35 @@ print(
 
 
 # --------------------------------------------------
+# FIT CHESSBOARD PLANE
+# --------------------------------------------------
+
+board_center = np.mean(board_points, axis=0)
+
+_, _, vh = np.linalg.svd(
+    board_points - board_center
+)
+
+board_normal = vh[-1]
+
+board_normal /= np.linalg.norm(board_normal)
+
+# Orient the normal toward the CubeEye camera.
+# This makes objects closer to the camera have
+# positive height above the board.
+
+if np.dot(board_normal, board_center) > 0:
+    board_normal *= -1
+
+print("Board center:", board_center)
+print("Board normal:", board_normal)
+
+
+# --------------------------------------------------
 # START CAMERAS
 # --------------------------------------------------
 
-picam2 = Picamera2()
-
-config = picam2.create_video_configuration(
-    main={
-        "size": (IMAGE_WIDTH, IMAGE_HEIGHT),
-        "format": "RGB888"
-    }
-)
-
-picam2.configure(config)
+picam2 = Camera()
 
 cubeeye = CubeEyeVideoReceiver(
     host=HOST,
@@ -88,17 +107,20 @@ try:
     while True:
 
         # Get Pi camera image.
-        frame_rgb = picam2.capture_array()
+        frame_rgb = picam2.capture_frame()
 
         frame = cv2.cvtColor(
             frame_rgb,
             cv2.COLOR_RGB2BGR
         )
 
-        # Get latest CubeEye XYZ point cloud.
+        image_height, image_width = frame.shape[:2]
+
+        # Get latest rotated CubeEye point cloud.
         point_cloud = cubeeye.get_latest_point_cloud()
 
         if point_cloud is None:
+
             cv2.imshow("CubeEye projection", frame)
 
             if cv2.waitKey(1) & 0xFF == ord("q"):
@@ -106,7 +128,10 @@ try:
 
             continue
 
-        # Subsample the point cloud.
+        # --------------------------------------------------
+        # SUBSAMPLE POINT CLOUD
+        # --------------------------------------------------
+
         sampled = point_cloud[
             ::POINT_STEP,
             ::POINT_STEP
@@ -114,29 +139,57 @@ try:
 
         points = sampled.reshape(-1, 3)
 
-        # Remove invalid XYZ measurements.
-        valid = np.isfinite(points).all(axis=1)
+        # Remove invalid measurements.
+        valid = (
+            np.isfinite(points).all(axis=1)
+            & (points[:, 2] > 0.1)
+        )
 
         points = points[valid]
 
-        # Transform CubeEye points into Pi camera coordinates.
-        rotation_matrix, _ = cv2.Rodrigues(rvec)
+        # --------------------------------------------------
+        # CLASSIFY POINTS BY HEIGHT
+        # --------------------------------------------------
 
-        points_pi = (
-            rotation_matrix @ points.T
-            + tvec.reshape(3, 1)
-        ).T
+        height = (
+            points - board_center
+        ) @ board_normal
 
-        # Only retain points in front of the Pi camera.
-        valid_depth = (
-            np.isfinite(points_pi).all(axis=1)
-            & (points_pi[:, 2] > 0.05)
+        background = height < BACKGROUND_THRESHOLD
+
+        board = (
+            (height >= BACKGROUND_THRESHOLD)
+            & (height <= PIECE_HEIGHT_THRESHOLD)
         )
 
-        points = points[valid_depth]
-        points_pi = points_pi[valid_depth]
+        piece = height > PIECE_HEIGHT_THRESHOLD
 
-        # Project CubeEye XYZ points into Pi image pixels.
+        # --------------------------------------------------
+        # TRANSFORM CUBEEYE XYZ INTO PI CAMERA COORDINATES
+        # --------------------------------------------------
+
+        # points_pi = (
+        #     rotation_matrix @ points.T
+        #     + tvec.reshape(3, 1)
+        # ).T
+
+        # Keep points in front of the Pi camera.
+        # valid_depth = (
+        #     np.isfinite(points_pi).all(axis=1)
+        #     & (points_pi[:, 2] > DEPTH_MIN)
+        # )
+
+        # points = points[valid_depth]
+        # # points_pi = points_pi[valid_depth]
+
+        # background = background[valid_depth]
+        # board = board[valid_depth]
+        # piece = piece[valid_depth]
+
+        # --------------------------------------------------
+        # PROJECT POINTS INTO PI IMAGE
+        # --------------------------------------------------
+
         projected, _ = cv2.projectPoints(
             points,
             rvec,
@@ -147,66 +200,60 @@ try:
 
         projected = projected.reshape(-1, 2)
 
-        # Keep points inside the Pi image.
         u = np.round(projected[:, 0]).astype(int)
         v = np.round(projected[:, 1]).astype(int)
 
+        # Keep points inside the Pi image.
         inside = (
             (u >= 0)
-            & (u < IMAGE_WIDTH)
+            & (u < image_width)
             & (v >= 0)
-            & (v < IMAGE_HEIGHT)
+            & (v < image_height)
         )
 
         u = u[inside]
         v = v[inside]
 
-        depths = points_pi[inside, 2]
+        background = background[inside]
+        board = board[inside]
+        piece = piece[inside]
 
-
-        # Draw sparse projected points directly over the Pi image.
+        # --------------------------------------------------
+        # DRAW PROJECTED POINT CLOUD
+        # --------------------------------------------------
 
         result = frame.copy()
 
-        
+        for x, y, is_background, is_board, is_piece in zip(
+            u, v, background, board, piece
+        ):
 
-        for x, y in zip(u, v):
+            if is_piece:
+                color = (0, 0, 255)       # Red
+
+            elif is_board:
+                color = (0, 255, 0)       # Green
+
+            else:
+                color = (255, 0, 0)       # Blue
+
             cv2.circle(
                 result,
                 (x, y),
                 2,
-                (255, 0, 255),
+                color,
                 -1
             )
 
         cv2.imshow("CubeEye projection", result)
 
-        # cv2.putText(
-        #     result,
-        #     f"Projected points: {len(u)}",
-        #     (10, 22),
-        #     cv2.FONT_HERSHEY_SIMPLEX,
-        #     0.5,
-        #     (255, 255, 255),
-        #     1
-        # )
-
-        # cv2.putText(
-        #     result,
-        #     "Magenta = CubeEye points | Q = quit",
-        #     (10, 42),
-        #     cv2.FONT_HERSHEY_SIMPLEX,
-        #     0.45,
-        #     (255, 255, 255),
-        #     1
-        # )
-
-        # cv2.imshow("CubeEye projection", result)
-
-
         if cv2.waitKey(1) & 0xFF == ord("q"):
             break
 
+
+# --------------------------------------------------
+# SHUTDOWN
+# --------------------------------------------------
 
 finally:
 

@@ -1,13 +1,17 @@
 from ultralytics import YOLO
 import numpy as np
 import cv2
+from pathlib import Path
 
 class Detector:
     def __init__(
         self,
-        model_path="runs/obb/train-4/weights/best.pt",
+        model_path=None,
         confidence=0.5,
     ):
+        if model_path is None:
+            model_path = Path(__file__).resolve().with_name("exp.pt")
+
         self.model = YOLO(model_path)
         self.confidence = confidence
 
@@ -20,64 +24,43 @@ class Detector:
         )
 
         result = results[0]
+        height, width = frame.shape[:2]
 
-        best_by_class = {
+        detections = {
             name: None for name in result.names.values()
         }
+        class_masks = {}
 
-        if result.obb is None or len(result.obb) == 0:
-            return best_by_class, frame
+        if result.masks is None or len(result.masks) == 0:
+            return detections, class_masks
 
-        obb = result.obb
-        corners = obb.xyxyxyxy.cpu().numpy()
-        confidences = obb.conf.cpu().numpy()
-        classes = obb.cls.cpu().numpy().astype(int)
-        angles = obb.xywhr[:, 4].cpu().numpy()
-
+        confidences = result.boxes.conf.cpu().numpy()
+        classes = result.boxes.cls.cpu().numpy().astype(int)
 
         for i, class_id in enumerate(classes):
             class_name = result.names[class_id]
             confidence = float(confidences[i])
 
-            current = best_by_class[class_name]
+            points = np.rint(result.masks.xy[i]).astype(np.int32)
+            mask = np.zeros((height, width), dtype=np.uint8)
 
-            if (current is None or confidence > current["confidence"]):
-                points = corners[i].reshape(4,2)
+            if len(points) >= 3:
+                cv2.fillPoly(mask, [points], 255)
 
-                best_by_class[class_name] = {
-                    "corners": points.astype(np.float32),
-                    "x": float(points[:, 0].mean()),
-                    "y": float(points[:, 1].mean()),
-                    "angle": float(np.degrees(angles[i])),
-                    "confidence": confidence,
-                }
-
-        preview = frame.copy()
-
-        for class_name, detection in best_by_class.items():
-            if detection is None:
+            ys, xs = np.nonzero(mask)
+            if len(xs) == 0:
                 continue
 
-            for i, class_id in enumerate(classes):
-                if (
-                    result.names[class_id] == class_name
-                    and float(confidences[i]) == detection["confidence"]
-                ):
-                    points = corners[i].reshape(4, 2).astype(np.int32)
+            current = detections[class_name]
+            if current is not None and confidence <= current["confidence"]:
+                continue
 
-                    cv2.polylines(
-                        preview, [points], True, (0, 255, 0), 2
-                    )
+            detections[class_name] = {
+                "x": float(np.mean(xs)),
+                "y": float(np.mean(ys)),
+                "confidence": confidence,
+                "angle": 0.0,
+            }
+            class_masks[class_name] = mask.astype(bool)
 
-                    cv2.putText(
-                        preview,
-                        f"{class_name} {detection['confidence']:.2f}",
-                        tuple(points[0]),
-                        cv2.FONT_HERSHEY_SIMPLEX,
-                        0.5,
-                        (0, 255, 0),
-                        2,
-                    )
-                    break
-
-        return best_by_class, preview
+        return detections, class_masks

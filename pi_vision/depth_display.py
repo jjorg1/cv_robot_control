@@ -2,7 +2,7 @@ import cv2
 import numpy as np
 
 
-DEPTH_MEASUREMENT_SIZE = 20
+DEPTH_MEASUREMENT_SIZE = 10
 
 
 def colorize_depth(depth):
