@@ -6,8 +6,8 @@ import numpy as np
 from collections import deque
 
 from cubeeye_video_receiver import CubeEyeVideoReceiver
-from corner_order import order_corners
-from calibrate_board_detection import (
+from pi_vision.calibration.corner_order import order_corners
+from pi_vision.calibration.calibrate_board_detection import (
     detect_board,
     colorize_point_cloud,
     DEFAULT_HEIGHT_THRESHOLD_MM,

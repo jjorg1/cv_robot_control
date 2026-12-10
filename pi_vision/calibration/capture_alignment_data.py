@@ -7,7 +7,7 @@ import numpy as np
 from camera import Camera
 from cubeeye_video_receiver import CubeEyeVideoReceiver
 
-from calibrate_board_detection import (
+from pi_vision.calibration.calibrate_board_detection import (
     detect_board,
     colorize_point_cloud,
 )

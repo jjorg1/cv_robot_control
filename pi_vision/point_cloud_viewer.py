@@ -3,8 +3,8 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-from .cubeeye_video_receiver import CubeEyeVideoReceiver
-from .depth_display import measure_mask_depths
+from cubeeye_video_receiver import CubeEyeVideoReceiver
+from depth_display import measure_mask_depths
 
 
 HOST = "0.0.0.0"
@@ -177,12 +177,12 @@ def show_point_cloud(receiver, calibration):
                             (
                                 f"Grid pixel (x,y): {column}, {row}",
                                 f"Raw XYZ (m): {_format_vector(point)}",
-                                "measure_mask_depths XYZ (m): "
-                                + _format_vector(
-                                    tuple(measured_xyz.values())
-                                    if measured_xyz
-                                    else None
-                                ),
+                                # "measure_mask_depths XYZ (m): "
+                                # + _format_vector(
+                                #     tuple(measured_xyz.values())
+                                #     if measured_xyz
+                                #     else None
+                                # ),
                                 "Calibrated Pi pixel (u,v): "
                                 + _format_vector(result["pi_pixel"]),
                             )

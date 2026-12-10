@@ -1,3 +1,3 @@
 X_OFFSET = -0.005
 Y_OFFSET = 0.09# camera perspective
-Z_OFFSET = 0.085
+Z_OFFSET = 0.077

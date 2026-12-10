@@ -80,12 +80,7 @@ def measure_mask_depths(detections, point_cloud, segmentation_masks):
                     else:
                         c = angle - 180.0
                 else:
-                    c = 90.0 if measured_y > 0.05 else -90.0
-
-
-
-                # print(c)
-                # print(np.cos(np.radians(c+180))*90)
+                    c = 90.0 if measured_y - y_offset > 0.05 else -90.0
 
 
             else:

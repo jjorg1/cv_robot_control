@@ -31,3 +31,4 @@ calibration_images/calibration*
 alignment_data/
 training/
 objectlocation/
+test_modules/

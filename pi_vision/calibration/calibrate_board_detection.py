@@ -4,7 +4,7 @@ import cv2
 import numpy as np
 
 from cubeeye_video_receiver import CubeEyeVideoReceiver
-from corner_order import order_corners
+from pi_vision.calibration.corner_order import order_corners
 
 
 # --------------------------------------------------

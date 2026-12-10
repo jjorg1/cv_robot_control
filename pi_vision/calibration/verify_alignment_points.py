@@ -3,7 +3,7 @@ import cv2
 import numpy as np
 from pathlib import Path
 
-from corner_order import order_checkerboard_points, order_corners
+from pi_vision.calibration.corner_order import order_checkerboard_points, order_corners
 
 
 # --------------------------------------------------
