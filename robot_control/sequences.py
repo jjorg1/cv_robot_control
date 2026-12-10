@@ -38,6 +38,7 @@ class ChessSequences:
         self.robot.open_gripper()
         self.robot.retreat_from_output()
 
+
     def move_black_pawn(self):
         return self.pick_and_place(
             piece_name="black_pawn",
@@ -64,10 +65,17 @@ class ChessSequences:
     def test_sequence(self):
         """Run a test sequence to verify robot movement."""
 
-        notify("Moving to safe position...")
-        self.robot.move_to_safe_position()
+        self.robot.move_to_overview_position()
 
-        notify("Moving to test position...")
-        self.robot.move_to_test_position()
+        self.robot.pick("white_queen")
 
-        notify("Test sequence complete.")
+        self.robot.move_to_overview_position()
+
+    def pick_and_dock(self):
+        """Pick up a piece, unscramble it, and place it in the dock."""
+
+        self.robot.move_to_overview_position()
+        self.robot.pick("white_king")
+        self.robot.move_to_overview_position()
+        self.robot.unscramble("white_king")
+        self.robot.dock("white_king")

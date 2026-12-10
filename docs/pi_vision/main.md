@@ -1,32 +1,36 @@
 # main.py
-Contains main loop and threaded vision loop. Establishes `HOST` and `PORT`.
-Loads `cubeeye_to_pi_calibration.npz` and projects the live CubeEye point
-cloud onto the normal Pi camera preview.
+Contains the main loop and threaded vision loop. Establishes `HOST` and
+`PORT` and loads `cubeeye_to_pi_calibration.npz`. Mask-based depth
+measurements are implemented in `depth_display.py`; display rendering and
+window management are handled by [display.py](./display.md).
 
 
+## `load_calibration(calibration_file)`
+Loads a calibration file (.npz) to adjust depth camera to Picamera.
 
 
-## `vision_loop(camera, detector, store, cubeeye, stop_event, calibration)`
-Captures frames, runs inference, overlays the calibrated CubeEye point cloud,
-and stores results until `stop_event`. `exp.pt` provides segmentation masks
-and piece detections. The live window shows a compact class/confidence label
-on each detected object and a sidebar table with confidence and XYZ locations.
-The sidebar also shows system CPU usage, total and application RAM, CPU
-temperature.
-Only projected CubeEye points inside a segmentation mask are drawn.
-Masks are not visibly rendered; labels show the class, confidence, and median
-mask depth.
+## `vision_loop(camera, detector, store, cubeeye, stop_event, calibration, display)`
+Captures frames, runs inference, measures XYZ values from CubeEye segmentation
+masks, and stores results until `stop_event`. `exp.pt` provides segmentation
+masks and piece detections. The `display` instance renders the preview.
 * `camera`
-    * `Camera()`
+    * [`Camera()`](./camera.md)
 * `detector`
-    * `Detector()`
+    * [`Detector()`](./detector.md)
 * `store`
-    * `DetectionStore()`
+    * [`DetectionStore()`](./detection_store.md)
+* `cubeeye`
+    * `CubeEyeVideoReceiver()`
 * `stop_event`
     * `threading.Event()`
+* `calibration`
+    * `dict: {"rvec", "tvec", "camera_matrix", "distortion",}`
+        * From `load_calibration()`
+* `display`
+    * [`VisionDisplay()`](./display.md)
 
 
 
 
 ## `main()`
-Initializes `Camera()`, `Detector()`, `DetectionStore()`, and `threading.Event()`. Starts camera and threads `vision_loop` into `vision_thread` so it can run continuously, while still able to communicate with the connected client computer. Starts `TCPVisionServer()`. Until a keyboard interrupt, continuously calls `serve_forever()`. On interrupt, stops all processes safely.
+Initializes `Camera()`, `Detector()`, `DetectionStore()`, `threading.Event()`, and `CubeEyeVideoReceiver()`. Starts camera and threads `vision_loop` into `vision_thread` so it can run continuously, while still able to communicate with the connected client computer. Starts [`TCPVisionServer()`](./tcp_server.md). Until a keyboard interrupt, continuously calls `serve_forever()`. On interrupt, stops all processes safely.

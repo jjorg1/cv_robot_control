@@ -11,7 +11,12 @@ Starts store in locked state. Initializes detection store.
 
 
 ## `update(detections)`
-Performs deep copy on argument `detections`, copying to detection store.
+Selects one instance for each piece and stores a deep copy. When one or more
+instances have measured XY coordinates within a 0.050 m radius of the camera
+origin, it chooses the highest-confidence instance in that circle. Otherwise,
+it chooses the highest-confidence instance overall. A stored detection is
+kept through two consecutive updates without that piece, then removed on the
+third missed update. A new detection resets its missed-frame count.
 
 
 

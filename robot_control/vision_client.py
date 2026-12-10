@@ -37,5 +37,5 @@ class VisionClient:
         if not isinstance(location, dict):
             raise RuntimeError("Invalid location format")
 
-        return location
+        return location["xyzabc"]
     

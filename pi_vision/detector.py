@@ -27,9 +27,11 @@ class Detector:
         height, width = frame.shape[:2]
 
         detections = {
-            name: None for name in result.names.values()
+            name: [] for name in result.names.values()
         }
-        class_masks = {}
+        class_masks = {
+            name: [] for name in result.names.values()
+        }
 
         if result.masks is None or len(result.masks) == 0:
             return detections, class_masks
@@ -51,16 +53,12 @@ class Detector:
             if len(xs) == 0:
                 continue
 
-            current = detections[class_name]
-            if current is not None and confidence <= current["confidence"]:
-                continue
-
-            detections[class_name] = {
+            detections[class_name].append({
                 "x": float(np.mean(xs)),
                 "y": float(np.mean(ys)),
                 "confidence": confidence,
                 "angle": 0.0,
-            }
-            class_masks[class_name] = mask.astype(bool)
+            })
+            class_masks[class_name].append(mask.astype(bool))
 
         return detections, class_masks

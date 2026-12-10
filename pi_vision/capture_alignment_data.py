@@ -20,7 +20,7 @@ HOST = "0.0.0.0"
 PORT = 5002
 
 IMAGE_SIZE = (512, 384)
-HEIGHT_THRESHOLD_MM = 10
+HEIGHT_THRESHOLD_MM = 6
 
 SAVE_DIR = "alignment_data"
 os.makedirs(SAVE_DIR, exist_ok=True)

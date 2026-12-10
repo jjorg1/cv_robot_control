@@ -49,13 +49,13 @@ def main():
         # except (ConnectionError, TimeoutError, RuntimeError, ValueError) as exc:
         #     notify("Object finder error: " + str(exc))
 
-        # robot = RobotActions()
+        robot = RobotActions(vision)
 
-        # chess = ChessSequences(
-        #     vision=vision, 
-        #     robot=robot)
+        chess = ChessSequences(
+            vision=vision, 
+            robot=robot)
 
-        # chess.test_sequence()
+        chess.test_sequence()
 
     finally:
         tcp.close()

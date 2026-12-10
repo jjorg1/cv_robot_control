@@ -2,8 +2,8 @@ import unittest
 
 import numpy as np
 
+from pi_vision.display import draw_measurement_areas
 from pi_vision.depth_display import (
-    draw_measurement_areas,
     measure_detection_depths,
 )
 

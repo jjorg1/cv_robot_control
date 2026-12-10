@@ -15,7 +15,7 @@ from corner_order import (
 # --------------------------------------------------
 
 CAPTURE_FILE = Path(
-    "alignment_data/capture_1796229117988995885.npz"
+    "alignment_data/capture_1796748203569739553.npz"
 )
 
 PI_IMAGE_FILE = CAPTURE_FILE.with_suffix(".png")

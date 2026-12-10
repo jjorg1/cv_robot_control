@@ -26,13 +26,16 @@ class TCPVisionServer:
 
             location = self.detection_store.get_piece(piece)
 
-            return {
+            response = {
                 "type": "piece_location",
                 "request_id": request_id,
                 "piece": piece,
                 "found": location is not None,
                 "location": location
             }
+            print(response)
+
+            return response
 
         return {
             "type": "error",

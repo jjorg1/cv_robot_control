@@ -16,6 +16,7 @@ venv/
 runs/
 wandb/
 
+
 # Editor and operating system files
 .vscode/
 .idea/
@@ -24,8 +25,9 @@ wandb/
 # Other
 pictures/
 serial_practice/
-training/training_data1/
+
 calibration_images/calibration*
 *calibration.npz
 alignment_data/
+training/
 objectlocation/
