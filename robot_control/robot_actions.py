@@ -1,6 +1,8 @@
 from robot_command.rpl import *
 from robot_waypoints import *
+import numpy as np
 
+y_offset = 90
 
 class RobotActions:
     def __init__(self, vision):
@@ -40,12 +42,20 @@ class RobotActions:
         b = rough_location["b"]
         c = rough_location["c"]
 
-        x += (rough_location["x"]*1000)  # Convert meters to mm
-        y += (rough_location["y"]*1000)  # Convert meters to mm
-        z += (rough_location["z"]*1000)  # Convert meters to mm
+        temp_c = c
 
-        if c > 0:
-            y -= 40
+        
+        
+#        x_dir = (rough_location["x"]*1000) + (np.sin(np.radians(temp_c+90))*47)
+#        y_dir = (rough_location["y"]*1000) - (47-np.cos(np.radians(temp_c+90))*47)
+        
+
+        x_dir = rough_location["x"]*1000 - 45*np.sin(np.radians(temp_c+90))
+        y_dir = rough_location["y"]*1000 + 45 + 45*np.cos(np.radians(temp_c+90))
+
+        x += x_dir
+        y += y_dir
+        z += (rough_location["z"]*1000)  # Convert meters to mm
 
         new_location_rough = {
             "x": x,
@@ -61,7 +71,8 @@ class RobotActions:
 
         sleep(2)  # Wait for robot to stabilize
         fine_location = self.vision.get_piece_location(piece_name)
-
+        
+        
         current_pose = get_pose()
         x = current_pose.x
         y = current_pose.y
@@ -69,13 +80,18 @@ class RobotActions:
         a = current_pose.a
         b = current_pose.b
         c = current_pose.c
+        
+        temp_c = c
+    
+        x_dir = (-1*(fine_location["y"] * 1000 + y_offset) * (np.sin(np.radians(temp_c + 90)))
+                + (fine_location["x"] * 1000) * (np.cos(np.radians(temp_c + 90))))
+                
+        y_dir = ((fine_location["y"] * 1000 + y_offset) * (np.cos(np.radians(temp_c + 90)))
+                + (fine_location["x"] * 1000) * (np.sin(np.radians(temp_c + 90))))
 
-        if c > 0:
-            x -= (fine_location["x"]*1000)
-            y -= (fine_location["y"]*1000)
-        else:
-            x += (fine_location["x"]*1000)
-            y += (fine_location["y"]*1000)
+
+        x += x_dir
+        y += y_dir
         z += (fine_location["z"]*1000)  # Convert meters to mm
 
         new_location_fine = {
@@ -171,8 +187,15 @@ class RobotActions:
     def dock(self, piece_name):
         dock_pos = dock_positions[piece_name][self.piece_count[piece_name]]
 
-        over_dock = p[dock_pos[0], dock_pos[1], dock_pos[2] + 150, dock_pos[3], dock_pos[4], dock_pos[5]]
-        in_dock = p[dock_pos[0], dock_pos[1], dock_pos[2], dock_pos[3], dock_pos[4], dock_pos[5]]
+        x = dock_pos.x
+        y = dock_pos.y
+        z = dock_pos.z
+        a = dock_pos.a
+        b = dock_pos.b
+        c = dock_pos.c
+
+        over_dock = p[x, y, z + 150, a, b, c]
+        in_dock = p[x, y, z, a, b, c]
 
         movel(over_dock)
         movel(in_dock)

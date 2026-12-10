@@ -1,4 +1,5 @@
 from robot_command.rpl import *
+set_units("mm", "deg", "s")
 
 from tcp_client import TCPClient
 from vision_client import VisionClient

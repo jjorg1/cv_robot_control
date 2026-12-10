@@ -67,7 +67,7 @@ class ChessSequences:
 
         self.robot.move_to_overview_position()
 
-        self.robot.pick("white_queen")
+        self.robot.pick("white_pawn")
 
         self.robot.move_to_overview_position()
 
